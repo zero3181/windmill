@@ -123,7 +123,7 @@ App Store Connect의 각 칸에 그대로 붙여 넣을 수 있게 정리했습�
 Pungcha (풍차돌리기) helps people plan a "savings windmill": opening one new savings or deposit account every month so that one matures every month after a year. The app does not connect to any bank account and does not perform financial transactions. Users enter their own account details manually. No login is required. The app is in Korean.
 
 How to review:
-1. On first launch, two short intro pages appear, then the "풍차 만들기" (Create windmill) sheet opens. Tap "만들기" (Create) at the top right.
+1. On first launch, two short intro pages appear, then the "풍차 만들기" (Create windmill) sheet opens. Tap "이 계획으로 풍차 만들기" (Create with this plan) at the bottom.
 2. The home screen shows a to-do list. Tap "가입했어요" (I opened it), pick a bank, and tap "저장" (Save). A blade of the windmill fills in.
 3. Tap the bell button on the next step to choose a reminder date. A local notification is scheduled for 9 AM that day.
 4. The "…" menu at the top right opens "금리 비교" (Rate comparison). It lists public deposit/savings rates from the Financial Supervisory Service open API (finlife.fss.or.kr) and needs an internet connection.
