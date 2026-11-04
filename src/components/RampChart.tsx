@@ -2,28 +2,21 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { formatManwon } from '../lib/format';
 import { colors, radius, spacing } from '../theme';
-import type { AccountType } from '../types/account';
 
 /**
- * 풍차를 다 채울 때까지 들어가는 돈. 적금은 가입한 계좌 수만큼 매달 넣는 돈이 커지고,
- * 예금은 매달 하나씩 넣은 돈이 쌓인다. 막대가 날개 수만큼 커지다 마지막 달에 가장 크다.
+ * 적금 풍차에서 매달 넣는 돈이 늘어나는 모습: 가입한 계좌 수만큼 막대가 커지다
+ * 날개 수째 달부터 그대로 간다. 1년 뒤 부담을 미리 보여 주려는 카드다.
  */
-export function RampChart({ perAccount, blades, type }: { perAccount: number; blades: number; type: AccountType }) {
+export function RampChart({ perAccount, blades }: { perAccount: number; blades: number }) {
   const max = perAccount * blades;
-  const savings = type === 'savings';
-  const accent = savings ? colors.primary : colors.deposit;
-  const soft = savings ? colors.primarySoft : colors.depositSoft;
-  const title = savings ? '최대 월 납입액' : '필요한 목돈';
-  const lastLabel = savings ? `${blades}개월째 ${formatManwon(max)}` : `${blades}개월 동안 ${formatManwon(max)}`;
-  const note = savings
-    ? `매달 ${formatManwon(perAccount)}씩 늘어나요.\n${blades}개월째에는 ${blades}개 계좌에 각각 ${formatManwon(perAccount)}씩 납입해요.`
-    : `매달 ${formatManwon(perAccount)}짜리 예금을 하나씩 가입해요.\n${blades}개월 동안 모두 ${formatManwon(max)}이 들어가요.`;
+  const title = '최대 월 납입액';
+  const note = `매달 ${formatManwon(perAccount)}씩 늘어나요.\n${blades}개월째부터는 ${blades}개 계좌에 각각 ${formatManwon(perAccount)}씩 넣어요.`;
 
   return (
     <View style={styles.card} accessible accessibilityLabel={`${title} ${formatManwon(max)}. ${note}`}>
       <View style={styles.header}>
         <Text style={styles.title}>{title}</Text>
-        <Text style={[styles.max, { color: accent }]} maxFontSizeMultiplier={1.4}>
+        <Text style={[styles.max, { color: colors.primary }]} maxFontSizeMultiplier={1.4}>
           {formatManwon(max)}
         </Text>
       </View>
@@ -33,14 +26,14 @@ export function RampChart({ perAccount, blades, type }: { perAccount: number; bl
             key={i}
             style={[
               styles.bar,
-              { height: `${((i + 1) / blades) * 100}%`, backgroundColor: i === blades - 1 ? accent : soft },
+              { height: `${((i + 1) / blades) * 100}%`, backgroundColor: i === blades - 1 ? colors.primary : colors.primarySoft },
             ]}
           />
         ))}
       </View>
       <View style={styles.labels}>
         <Text style={styles.label}>첫 달 {formatManwon(perAccount)}</Text>
-        <Text style={[styles.labelLast, { color: accent }]}>{lastLabel}</Text>
+        <Text style={[styles.labelLast, { color: colors.primary }]}>{blades}개월째부터 매달 {formatManwon(max)}</Text>
       </View>
       <View style={styles.separator} />
       <Text style={styles.note}>{note}</Text>

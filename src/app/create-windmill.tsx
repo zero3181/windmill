@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { PrimaryButton, Segmented } from '../components/ui/Controls';
 import { GroupedSection, ListRow } from '../components/ui/Grouped';
 import { HeaderActions } from '../components/ui/HeaderActions';
@@ -9,6 +9,7 @@ import { Windmill } from '../components/Windmill';
 import { allBlades } from '../lib/blades';
 import { formatManwon } from '../lib/format';
 import { WINDMILL_SIZES, type WindmillSize } from '../lib/settings';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccounts } from '../store/AccountsContext';
 import { useWindmillType } from '../store/WindmillTypeContext';
 import { colors, radius, spacing } from '../theme';
@@ -17,20 +18,20 @@ import { FormScrollView } from '../components/ui/FormScrollView';
 
 const UNIT: Record<AccountType, string> = { savings: '적금', deposit: '예금' };
 /**
- * 처음 채워 둘 계좌 하나 금액. 적금은 월 10만 원, 예금은 100만 원
- * (예금은 큰 숫자가 부담스럽지 않게 낮게 둔다).
+ * 처음 만들 때 채워 둘 금액. 적금은 계좌 하나에 월 10만 원, 예금은 계좌 하나에 100만 원이 되도록
+ * 날개 수에 맞춘다 (예금은 큰 숫자가 부담스럽지 않게 낮게 둔다).
  */
-const DEFAULT_PER_ACCOUNT: Record<AccountType, number> = { savings: 100_000, deposit: 1_000_000 };
-/** 금액 칸: 전체 예산이 아니라 계좌 하나에 넣는 금액을 묻는다 */
-const AMOUNT_TITLE: Record<AccountType, string> = {
-  savings: '계좌 하나에 매달 납입할 금액',
-  deposit: '계좌 하나에 넣을 금액',
+const DEFAULT_TOTAL: Record<AccountType, Record<WindmillSize, number>> = {
+  savings: { 6: 600_000, 12: 1_200_000 },
+  deposit: { 6: 6_000_000, 12: 12_000_000 },
 };
-const AMOUNT_PREFIX: Record<AccountType, string> = { savings: '월', deposit: '계좌당' };
-const AMOUNT_FOOTER: Record<AccountType, string> = {
-  savings: '모든 계좌의 납입액을 합친 월 전체 예산이 아니에요.',
-  deposit: '모아 둔 목돈 전체가 아니라, 예금 하나에 넣을 금액이에요.',
-};
+/** 금액 칸 제목: 예금은 이미 가진 목돈을 나누는 것이라 '얼마 있는지'로 묻는다 */
+const AMOUNT_TITLE: Record<AccountType, string> = { savings: '매달 저금할 금액', deposit: '모아 둔 목돈' };
+/** 금액 칸 왼쪽의 작은 글자 */
+const AMOUNT_PREFIX: Record<AccountType, string> = { savings: '월', deposit: '총' };
+
+/** 시트 위 여백과 제목줄 높이 (iOS 시트 제목줄이 조금 더 높다) */
+const HEADER_ALLOWANCE = Platform.OS === 'ios' ? 76 : 64;
 
 /** 12개월은 '1년'처럼 읽기 쉽게 */
 function termLabel(months: number): string {
@@ -51,24 +52,40 @@ export default function CreateWindmillScreen() {
   const editing = params.type ? settings.goals[params.type] : undefined;
   const [type, setType] = useState<AccountType>(params.type ?? 'savings');
   const [blades, setBlades] = useState<WindmillSize>(editing?.blades ?? 12);
-  // 저장은 전체 금액(total)으로 하지만, 입력은 헷갈리지 않게 계좌 하나 금액으로 받는다.
-  const [perAccount, setPerAccount] = useState(
-    editing ? Math.floor(editing.total / editing.blades) : DEFAULT_PER_ACCOUNT[type],
-  );
-  const [amountTouched, setAmountTouched] = useState(Boolean(editing));
+  const [total, setTotal] = useState(editing?.total ?? DEFAULT_TOTAL[type][editing?.blades ?? 12]);
+  const [totalTouched, setTotalTouched] = useState(Boolean(editing));
   const [amountFocused, setAmountFocused] = useState(false);
   const amountRef = useRef<TextInput>(null);
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const [footerHeight, setFooterHeight] = useState(0);
+  // 시트가 화면 높이에 닿으면 내용만 스크롤하고 아래 버튼은 늘 보이게 스크롤 높이를 제한한다.
+  const scrollMaxHeight = windowHeight - insets.top - HEADER_ALLOWANCE - footerHeight;
 
   function handleTypeChange(next: AccountType) {
     setType(next);
     // 금액을 아직 고치지 않았으면 종류에 맞는 초기 금액으로 바꾼다.
-    if (!amountTouched) setPerAccount(DEFAULT_PER_ACCOUNT[next]);
+    if (!totalTouched) setTotal(DEFAULT_TOTAL[next][blades]);
   }
+
+  function handleBladesChange(next: WindmillSize) {
+    setBlades(next);
+    if (!totalTouched) setTotal(DEFAULT_TOTAL[type][next]);
+  }
+
+  const perAccount = Math.floor(total / blades);
 
   // 날개 수와 기간이 다른 계좌는 풍차에 들어가지 않는다는 것을 미리 알려 준다.
   const outsideCount = accounts.filter((a) => a.status === 'active' && a.type === type && a.termMonths !== blades).length;
   const unit = UNIT[type];
   const term = termLabel(blades);
+  // 적금은 아래 막대 그림이 늘어나는 금액을 보여 주므로, 계좌 하나 금액만 적는다.
+  const amountFooter =
+    perAccount <= 0
+      ? undefined
+      : type === 'savings'
+        ? `계좌 하나에 월 ${formatManwon(perAccount)}`
+        : `계좌 하나에 ${formatManwon(perAccount)}`;
   const summary = `${unit} · ${blades}개 · 계좌당 ${type === 'savings' ? '월 ' : ''}${formatManwon(perAccount)}`;
 
   async function handleSave() {
@@ -89,7 +106,7 @@ export default function CreateWindmillScreen() {
 
   async function save() {
     await updateSettings({
-      goals: { ...settings.goals, [type]: { blades, total: perAccount * blades } },
+      goals: { ...settings.goals, [type]: { blades, total } },
       windmillSize: { ...settings.windmillSize, [type]: blades },
     });
     setHomeType(type);
@@ -115,7 +132,7 @@ export default function CreateWindmillScreen() {
       <Stack.Screen options={{ title: editing ? `${unit} 풍차 수정` : '풍차 만들기' }} />
       <HeaderActions left={{ label: '취소', onPress: () => router.back() }} />
 
-      <FormScrollView contentContainerStyle={styles.content}>
+      <FormScrollView contentContainerStyle={styles.content} style={{ maxHeight: scrollMaxHeight }}>
         {!editing && (
           <View style={styles.intro}>
             <View style={styles.introText}>
@@ -153,11 +170,11 @@ export default function CreateWindmillScreen() {
           <Segmented
             options={WINDMILL_SIZES.map((s) => ({ value: String(s), label: `${s}개` }))}
             value={String(blades)}
-            onChange={(v) => setBlades(Number(v) as WindmillSize)}
+            onChange={(v) => handleBladesChange(Number(v) as WindmillSize)}
           />
         </Field>
 
-        <Field title={AMOUNT_TITLE[type]} footer={AMOUNT_FOOTER[type]}>
+        <Field title={AMOUNT_TITLE[type]} footer={amountFooter}>
           <Pressable
             style={[styles.amount, amountFocused && styles.amountFocused]}
             onPress={() => amountRef.current?.focus()}
@@ -167,15 +184,15 @@ export default function CreateWindmillScreen() {
             <TextInput
               ref={amountRef}
               style={styles.amountInput}
-              value={perAccount > 0 ? perAccount.toLocaleString('ko-KR') : ''}
+              value={total > 0 ? total.toLocaleString('ko-KR') : ''}
               onChangeText={(t) => {
-                setPerAccount(parseAmount(t));
-                setAmountTouched(true);
+                setTotal(parseAmount(t));
+                setTotalTouched(true);
               }}
               onFocus={() => setAmountFocused(true)}
               onBlur={() => setAmountFocused(false)}
               keyboardType="number-pad"
-              placeholder={DEFAULT_PER_ACCOUNT[type].toLocaleString('ko-KR')}
+              placeholder={DEFAULT_TOTAL[type][blades].toLocaleString('ko-KR')}
               placeholderTextColor={colors.textFaint}
               textAlign="right"
               maxFontSizeMultiplier={1.3}
@@ -185,19 +202,23 @@ export default function CreateWindmillScreen() {
           </Pressable>
         </Field>
 
-        {perAccount > 0 && <RampChart perAccount={perAccount} blades={blades} type={type} />}
+        {type === 'savings' && perAccount > 0 && <RampChart perAccount={perAccount} blades={blades} />}
 
         {editing && (
           <GroupedSection>
             <ListRow title="풍차 지우기" tint="destructive" onPress={handleRemove} />
           </GroupedSection>
         )}
-
-        <View style={styles.footer}>
-          {perAccount > 0 && <Text style={styles.summary}>{summary}</Text>}
-          <PrimaryButton label={editing ? '이 계획으로 저장' : '이 계획으로 풍차 만들기'} onPress={handleSave} />
-        </View>
       </FormScrollView>
+
+      {/* 만들기 버튼은 시트 아래에 붙어 있어 내용을 스크롤해도 늘 보인다 */}
+      <View
+        style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}
+        onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}
+      >
+        {perAccount > 0 && <Text style={styles.summary}>{summary}</Text>}
+        <PrimaryButton label={editing ? '이 계획으로 저장' : '이 계획으로 풍차 만들기'} onPress={handleSave} />
+      </View>
     </>
   );
 }
@@ -217,8 +238,8 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: spacing.lg + 4,
     paddingTop: spacing.lg,
-    paddingBottom: spacing.xl,
-    gap: spacing.xl + 4,
+    paddingBottom: spacing.sm,
+    gap: spacing.xl,
   },
   intro: {
     flexDirection: 'row',
@@ -285,7 +306,8 @@ const styles = StyleSheet.create({
   },
   footer: {
     gap: spacing.md,
-    alignItems: 'stretch',
+    paddingHorizontal: spacing.lg + 4,
+    paddingTop: spacing.md,
   },
   summary: {
     textAlign: 'center',

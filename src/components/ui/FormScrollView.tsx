@@ -12,8 +12,9 @@ export const FormScrollView = forwardRef<
     children: React.ReactNode;
     contentContainerStyle?: StyleProp<ViewStyle>;
     bottomOffset?: number;
+    style?: StyleProp<ViewStyle>;
   }
->(function FormScrollView({ children, contentContainerStyle, bottomOffset = 72 }, ref) {
+>(function FormScrollView({ children, contentContainerStyle, bottomOffset = 72, style }, ref) {
   return (
     <KeyboardAwareScrollView
       ref={ref}
@@ -21,7 +22,7 @@ export const FormScrollView = forwardRef<
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={contentContainerStyle}
       // 내용 높이에 맞춰 올라오는 시트(fitToContents) 안에서도 내용만큼만 차지하고, 넘치면 스크롤한다.
-      style={{ flexGrow: 0 }}
+      style={[{ flexGrow: 0 }, style]}
       keyboardShouldPersistTaps="handled"
     >
       {children}
