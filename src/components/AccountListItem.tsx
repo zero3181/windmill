@@ -7,6 +7,7 @@ import type { AccountWithFinancials } from '../lib/homeSelectors';
 import { isSampleAccount } from '../lib/sampleData';
 import { colors } from '../theme';
 import type { Account } from '../types/account';
+import { BankBadge } from './BankBadge';
 import { ListRow } from './ui/Grouped';
 
 const ACTION_WIDTH = 76;
@@ -48,6 +49,8 @@ export function AccountListItem({
   const row = (
     <View style={styles.rowBg}>
       <ListRow
+        // 은행 로고를 앞에 둔다. 은행을 적지 않았으면 계좌 이름 첫 글자로.
+        left={<BankBadge bank={account.bank || account.name} size={32} />}
         title={account.name}
         subtitle={accountSubtitle(account, outsideWindmill ? `${account.termMonths}개월 · 풍차 밖` : undefined) || undefined}
         detail={status}

@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Reanimated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccountListItem } from '../components/AccountListItem';
 import { EmptyState } from '../components/EmptyState';
@@ -17,6 +18,7 @@ import { fitsWindmill } from '../lib/blades';
 import { compareISODates, todayKST } from '../lib/calc';
 import { buildChecklist, type ChecklistStep } from '../lib/checklist';
 import { notifyUndoable, onSavedFeedback, successHaptic, type Feedback } from '../lib/feedback';
+import { enterFade, exitFade, layoutSpring } from '../lib/motion';
 import { selectWindmill, withFinancials } from '../lib/homeSelectors';
 import { useAccounts } from '../store/AccountsContext';
 import { useWindmillType } from '../store/WindmillTypeContext';
@@ -154,7 +156,6 @@ export default function HomeScreen() {
 
   const otherType = TYPES.find((t) => t !== type)!;
   const hasData = typesInUse.length > 0;
-  const todoFirst = matured.length > 0 || Boolean(checklist?.steps.some((st) => st.status === 'now'));
 
   const summaryCard = (
     <WindmillCard
@@ -176,7 +177,6 @@ export default function HomeScreen() {
         type={type}
         today={today}
         onJoin={handleJoin}
-        onOpenAccount={(id) => router.push(`/account/${id}`)}
         reminderDate={
           // 이미 지난 알림 날짜는 보여 주지 않는다 (다시 고르게 한다)
           settings.stepReminder[type] && compareISODates(settings.stepReminder[type]!, today) >= 0
@@ -314,23 +314,26 @@ export default function HomeScreen() {
 
               {/* 적금/예금을 바꾸면 짧게 흐려졌다 나타나 같은 화면 안에서 바뀌었음을 알린다 */}
               <Animated.View style={[styles.sheetBody, { opacity: fade }]}>
-                {/* 이번 달에 할 일이나 만기된 계좌가 있으면 할 일을 그래프보다 먼저 보여 준다 */}
-                {todoFirst && todoSection}
-                {summaryCard}
-                {!todoFirst && todoSection}
+                {/* 할 일 한 줄을 맨 위에, 그 아래 가입~만기 그래프. 할 일 줄 높이가 바뀌면 아래가 스프링으로 따라 움직인다. */}
+                {todoSection}
+                <Reanimated.View layout={layoutSpring}>{summaryCard}</Reanimated.View>
 
                 {typeItems.length > 0 && (
-                  <GroupedSection title={`내 ${TYPE_LABEL[type]} ${typeItems.length}개`}>
-                    {typeItems.map((item) => (
-                      <AccountListItem
-                        key={item.account.id}
-                        item={item}
-                        outsideWindmill={!fitsWindmill(item.account, blades)}
-                        onClose={handleQuickClose}
-                        onDelete={handleQuickDelete}
-                      />
-                    ))}
-                  </GroupedSection>
+                  <Reanimated.View layout={layoutSpring}>
+                    <GroupedSection title={`내 ${TYPE_LABEL[type]} ${typeItems.length}개`}>
+                      {typeItems.map((item) => (
+                        // 해지·삭제한 행은 사라지고 아래 행이 스프링으로 올라온다
+                        <Reanimated.View key={item.account.id} entering={enterFade} exiting={exitFade} layout={layoutSpring}>
+                          <AccountListItem
+                            item={item}
+                            outsideWindmill={!fitsWindmill(item.account, blades)}
+                            onClose={handleQuickClose}
+                            onDelete={handleQuickDelete}
+                          />
+                        </Reanimated.View>
+                      ))}
+                    </GroupedSection>
+                  </Reanimated.View>
                 )}
 
                 {endedCount > 0 && (

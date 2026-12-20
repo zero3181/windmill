@@ -162,10 +162,11 @@ export function selectWindmill(
 ): Windmill {
   const rows = items
     .filter((i) => i.account.status === 'active' && i.account.type === type)
+    // 만기가 먼저 돌아오는 계좌가 위에 온다 (기간이 다른 계좌가 섞여도 돈이 돌아오는 순서대로 읽힌다)
     .sort(
       (a, b) =>
-        compareISODates(a.account.startDate, b.account.startDate) ||
-        compareISODates(a.financials.maturityDate, b.financials.maturityDate)
+        compareISODates(a.financials.maturityDate, b.financials.maturityDate) ||
+        compareISODates(a.account.startDate, b.account.startDate)
     );
 
   const firstDates = [today, ...rows.map((r) => r.account.startDate)].sort(compareISODates);

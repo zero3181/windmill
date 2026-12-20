@@ -1,12 +1,15 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import React, { useState } from 'react';
+import React from 'react';
 import { Pressable, StyleSheet, Text, View, type ColorValue } from 'react-native';
+import Animated from 'react-native-reanimated';
 import type { Checklist, ChecklistStep } from '../lib/checklist';
 import { formatDateShort, formatMonth } from '../lib/format';
+import { enterFade, layoutSpring } from '../lib/motion';
 import { colors, radius, spacing } from '../theme';
 import type { Account, AccountType } from '../types/account';
 import { LinkButton, PillButton } from './ui/Controls';
 import { Chevron } from './ui/Grouped';
+import { PressableScale } from './ui/PressableScale';
 
 interface Props {
   checklist: Checklist;
@@ -14,12 +17,11 @@ interface Props {
   today: string;
   /** 지금 할 단계를 눌렀을 때 (가입 등록) */
   onJoin: (step: ChecklistStep) => void;
-  onOpenAccount: (accountId: string) => void;
   /** 다음 가입 알림 날짜 (없으면 알림 없음) */
   reminderDate?: string;
   /** 알림 날짜를 고르는 창을 연다 */
   onReminder: (step: ChecklistStep) => void;
-  /** 만기일이 지났는데 아직 해지를 기록하지 않은 계좌 (할 일 맨 위에 먼저 보여 준다) */
+  /** 만기일이 지났는데 아직 해지를 기록하지 않은 계좌 (가장 먼저 정리하게 한다) */
   matured: Account[];
   /** 만기 해지를 기록하고 같은 조건으로 다시 가입 */
   onRenew: (account: Account) => void;
@@ -28,16 +30,17 @@ interface Props {
 }
 
 const UNIT: Record<AccountType, string> = { savings: '적금', deposit: '예금' };
-/** 처음에 보여 줄 앞으로의 단계 수 */
-const VISIBLE_PENDING = 3;
 
-/** 풍차를 채우는 할 일 목록. 지금 할 일 하나만 활성화하고, 그다음 단계들은 흐리게 보여 준다. */
+/**
+ * 할 일 한 줄. 가장 먼저 할 일 하나만 보여 준다:
+ * 만기됐는데 해지를 기록하지 않은 계좌 → 이번 달에 가입할 단계 → 다음에 가입할 단계 → 모두 끝남.
+ * 하나를 끝내면 다음 할 일이 같은 자리에 서서히 나타난다.
+ */
 export function WindmillChecklist({
   checklist,
   type,
   today,
   onJoin,
-  onOpenAccount,
   reminderDate,
   onReminder,
   matured,
@@ -50,17 +53,70 @@ export function WindmillChecklist({
     type === 'deposit'
       ? { solid: colors.deposit, soft: colors.depositSoft }
       : { solid: colors.primary, soft: colors.primarySoft };
-  const [showDone, setShowDone] = useState(false);
-  const [showAllPending, setShowAllPending] = useState(false);
   const unit = UNIT[type];
+  const maturedAccount = matured[0];
+  const next = steps.find((s) => s.status !== 'done');
+  // 할 일이 바뀌면 줄을 새로 그려 서서히 나타나게 한다
+  const rowKey = maturedAccount ? `matured-${maturedAccount.id}` : next ? `step-${next.index}-${next.status}` : 'complete';
 
-  const done = steps.filter((s) => s.status === 'done');
-  const allPending = steps.filter((s) => s.status !== 'done');
-  // 앞으로 할 단계는 가까운 몇 개만 보이고 나머지는 접어 둔다.
-  const pending = showAllPending ? allPending : allPending.slice(0, VISIBLE_PENDING);
-  const hiddenCount = allPending.length - pending.length;
-  // 완료한 단계가 여럿이면 한 줄로 접어 둔다.
-  const collapseDone = done.length > 1 && !showDone;
+  let row: React.ReactNode;
+  if (maturedAccount) {
+    row = (
+      <View style={[styles.row, styles.rowMatured]}>
+        <StepIcon name={{ ios: 'calendar.badge.checkmark', android: 'event_available' }} color={colors.warning} />
+        <View style={styles.rowMain}>
+          <Text style={styles.nowTitle} lineBreakStrategyIOS="hangul-word">
+            {Number(maturedAccount.maturityDate.slice(5, 7))}월 {unit}이 만기됐어요
+          </Text>
+          <View style={styles.actions}>
+            <PillButton label="만기 해지하고 다시 가입" onPress={() => onRenew(maturedAccount)} />
+            <LinkButton label="해지만" onPress={() => onCloseMatured(maturedAccount)} />
+          </View>
+        </View>
+      </View>
+    );
+  } else if (next?.status === 'now') {
+    const month = formatMonth(next.month, today);
+    row = (
+      // 줄 전체를 누르면 바로 가입 기록 시트가 열린다. 손가락이 닿는 순간 살짝 눌린다.
+      <PressableScale
+        style={[styles.row, styles.rowCentered, { backgroundColor: tint.soft }]}
+        onPress={() => onJoin(next)}
+        accessibilityRole="button"
+        accessibilityHint="가입한 계좌를 기록해요"
+        // 줄이 한 덩어리로 읽혀서, 안의 종 버튼은 VoiceOver 동작으로도 열 수 있게 한다
+        accessibilityActions={[{ name: 'reminder', label: '가입 알림' }]}
+        onAccessibilityAction={(e) => e.nativeEvent.actionName === 'reminder' && onReminder(next)}
+      >
+        <StepNumber n={next.index + 1} active tint={tint} />
+        <Text style={[styles.nowTitle, styles.rowMain]} lineBreakStrategyIOS="hangul-word">
+          {next.index + 1}번째 {unit}을 가입하세요
+        </Text>
+        <ReminderPill date={reminderDate} month={month} tint={tint} onPress={() => onReminder(next)} />
+        <Chevron />
+      </PressableScale>
+    );
+  } else if (next) {
+    const month = formatMonth(next.month, today);
+    row = (
+      <View style={[styles.row, styles.rowCentered]}>
+        <StepNumber n={next.index + 1} />
+        <Text style={[styles.scheduledTitle, styles.rowMain]} lineBreakStrategyIOS="hangul-word">
+          {month}에 {next.index + 1}번째 {unit}을 가입하세요
+        </Text>
+        <ReminderPill date={reminderDate} month={month} tint={tint} onPress={() => onReminder(next)} />
+      </View>
+    );
+  } else {
+    row = (
+      <View style={[styles.row, styles.rowCentered]}>
+        <StepIcon name={DONE_ICON} color={tint.solid} />
+        <Text style={[styles.doneTitle, styles.rowMain]} lineBreakStrategyIOS="hangul-word">
+          {steps.length}개를 모두 가입했어요
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.section}>
@@ -71,105 +127,11 @@ export function WindmillChecklist({
         </Text>
       </View>
 
-      <View style={styles.card}>
-        {matured.map((account) => (
-          <View key={account.id} style={[styles.row, styles.rowMatured]}>
-            <StepIcon name={{ ios: 'calendar.badge.checkmark', android: 'event_available' }} color={colors.warning} />
-            <View style={styles.rowMain}>
-              <Text style={styles.nowTitle} lineBreakStrategyIOS="hangul-word">
-                {Number(account.maturityDate.slice(5, 7))}월 {unit}이 만기됐어요
-              </Text>
-              <View style={styles.actions}>
-                <PillButton label="만기 해지하고 다시 가입" onPress={() => onRenew(account)} />
-                <LinkButton label="해지만" onPress={() => onCloseMatured(account)} />
-              </View>
-            </View>
-          </View>
-        ))}
-
-        {collapseDone ? (
-          <Pressable style={styles.row} onPress={() => setShowDone(true)}>
-            <StepIcon name={DONE_ICON} color={tint.solid} />
-            <Text style={[styles.doneTitle, styles.rowMain]}>
-              1~{done.length}번째 {unit} 가입 완료
-            </Text>
-            <Chevron direction="down" />
-          </Pressable>
-        ) : (
-          done.map((step) => (
-            <Pressable key={step.index} style={styles.row} onPress={() => step.account && onOpenAccount(step.account.id)}>
-              <StepIcon name={DONE_ICON} color={tint.solid} />
-              <Text style={[styles.doneTitle, styles.rowMain]}>
-                {step.index + 1}번째 {unit} 가입 완료
-              </Text>
-              <Chevron />
-            </Pressable>
-          ))
-        )}
-
-        {pending.map((step) => {
-          const month = formatMonth(step.month, today);
-
-          if (step.status === 'now') {
-            return (
-              // 줄 전체를 누르면 바로 가입 기록 시트가 열린다.
-              <Pressable
-                key={step.index}
-                style={({ pressed }) => [
-                  styles.row,
-                  styles.rowCentered,
-                  { backgroundColor: tint.soft },
-                  pressed && styles.rowNowPressed,
-                ]}
-                onPress={() => onJoin(step)}
-                accessibilityRole="button"
-                accessibilityHint="가입한 계좌를 기록해요"
-                // 줄이 한 덩어리로 읽혀서, 안의 종 버튼은 VoiceOver 동작으로도 열 수 있게 한다
-                accessibilityActions={[{ name: 'reminder', label: '가입 알림' }]}
-                onAccessibilityAction={(e) => e.nativeEvent.actionName === 'reminder' && onReminder(step)}
-              >
-                <StepNumber n={step.index + 1} active tint={tint} />
-                <Text style={[styles.nowTitle, styles.rowMain]} lineBreakStrategyIOS="hangul-word">
-                  {step.index + 1}번째 {unit}을 가입하세요
-                </Text>
-                <ReminderPill date={reminderDate} month={month} tint={tint} onPress={() => onReminder(step)} />
-                <Chevron />
-              </Pressable>
-            );
-          }
-
-          if (step.status === 'scheduled') {
-            return (
-              <View key={step.index} style={[styles.row, styles.rowCentered]}>
-                <StepNumber n={step.index + 1} />
-                <Text style={[styles.scheduledTitle, styles.rowMain]} lineBreakStrategyIOS="hangul-word">
-                  {month}에 {step.index + 1}번째 {unit}을 가입하세요
-                </Text>
-                <ReminderPill date={reminderDate} month={month} tint={tint} onPress={() => onReminder(step)} />
-              </View>
-            );
-          }
-
-          return (
-            <View key={step.index} style={[styles.row, styles.rowLocked]}>
-              <StepNumber n={step.index + 1} />
-              <Text style={[styles.lockedTitle, styles.rowMain]}>
-                {step.index + 1}번째 {unit} 가입
-              </Text>
-              <Text style={styles.lockedMonth}>{month}</Text>
-            </View>
-          );
-        })}
-
-        {hiddenCount > 0 && (
-          <Pressable style={[styles.row, styles.rowCentered]} onPress={() => setShowAllPending(true)}>
-            <Text style={[styles.moreText, { color: tint.solid }, styles.rowMain]} accessibilityLabel={`${hiddenCount}단계 더보기`}>
-              더보기
-            </Text>
-            <Chevron direction="down" />
-          </Pressable>
-        )}
-      </View>
+      <Animated.View style={styles.card} layout={layoutSpring}>
+        <Animated.View key={rowKey} entering={enterFade}>
+          {row}
+        </Animated.View>
+      </Animated.View>
     </View>
   );
 }
@@ -270,14 +232,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },
-  rowNowPressed: {
-    opacity: 0.6,
-  },
-  moreText: {
-    fontSize: 15,
-    color: colors.primary,
-    paddingLeft: 38,
-  },
   rowMatured: {
     backgroundColor: 'rgba(255, 141, 40, 0.12)',
   },
@@ -300,10 +254,6 @@ const styles = StyleSheet.create({
   },
   bellFallback: {
     fontSize: 15,
-  },
-  rowLocked: {
-    alignItems: 'center',
-    paddingVertical: 10,
   },
   rowMain: {
     flex: 1,
@@ -352,14 +302,6 @@ const styles = StyleSheet.create({
     fontSize: 17,
     color: colors.text,
     lineHeight: 26,
-  },
-  lockedTitle: {
-    fontSize: 15,
-    color: colors.textFaint,
-  },
-  lockedMonth: {
-    fontSize: 15,
-    color: colors.textFaint,
   },
   actions: {
     flexDirection: 'row',

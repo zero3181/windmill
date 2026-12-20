@@ -1,13 +1,16 @@
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { addMonthsClamped, parseISODate } from '../lib/calc';
 import { formatWon } from '../lib/format';
+import { layoutSpring, SPRING } from '../lib/motion';
 import type { Windmill } from '../lib/homeSelectors';
 import { isSampleAccount } from '../lib/sampleData';
 import { WINDMILL_SIZES, type WindmillSize } from '../lib/settings';
 import { colors, radius, spacing } from '../theme';
 import { Card } from './ui/Grouped';
+import { PressableScale } from './ui/PressableScale';
 import type { AccountType } from '../types/account';
 import { bladeColor } from './Windmill';
 
@@ -125,8 +128,11 @@ function GanttChart({
                 const elapsed = Math.min(Math.max(windmill.today - bar.start, 0), bar.end - bar.start) * monthWidth;
                 const sample = isSampleAccount(account.id);
                 return (
-                  <Pressable
+                  // 만기 순서가 바뀌면 막대가 새 줄로 스프링처럼 미끄러진다
+                  <PressableScale
                     key={account.id}
+                    layout={layoutSpring}
+                    scaleTo={0.96}
                     hitSlop={{ top: 3, bottom: 3 }}
                     style={[
                       styles.bar,
@@ -142,8 +148,8 @@ function GanttChart({
                     accessibilityLabel={barLabel(bar, windmill.today, type)}
                     onPress={() => router.push(`/account/${account.id}`)}
                   >
-                    <View style={[styles.barElapsed, { width: elapsed, backgroundColor: barColor(bar.bladeIndex, blades, type) }]} />
-                  </Pressable>
+                    <BarFill width={elapsed} delay={row * 40} color={barColor(bar.bladeIndex, blades, type)} />
+                  </PressableScale>
                 );
               })}
 
@@ -154,6 +160,19 @@ function GanttChart({
       )}
     </View>
   );
+}
+
+/**
+ * 막대에서 지난 기간만큼 진하게 칠한 부분. 처음 그릴 때 왼쪽(가입일)에서 오늘까지 자라나며
+ * 시간이 흐르는 방향을 보여 준다. 줄마다 조금씩 늦게 시작한다.
+ */
+function BarFill({ width, delay, color }: { width: number; delay: number; color: string }) {
+  const w = useSharedValue(0);
+  useEffect(() => {
+    w.set(withDelay(delay, withSpring(width, SPRING)));
+  }, [width, delay, w]);
+  const style = useAnimatedStyle(() => ({ width: w.get() }));
+  return <Animated.View style={[styles.barElapsed, { backgroundColor: color }, style]} />;
 }
 
 /** VoiceOver용 막대 이름: "9월 적금, 가입 7개월째, 5개월 남음" */

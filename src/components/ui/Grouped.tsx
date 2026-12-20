@@ -47,6 +47,7 @@ export function ListRow({
   detailStyle,
   chevron = false,
   tint = 'default',
+  left,
   right,
   onPress,
   onLongPress,
@@ -58,6 +59,8 @@ export function ListRow({
   detailStyle?: StyleProp<TextStyle>;
   chevron?: boolean;
   tint?: RowTint;
+  /** 제목 앞에 붙는 그림 (은행 로고 등) */
+  left?: React.ReactNode;
   right?: React.ReactNode;
   onPress?: () => void;
   /** 길게 누르면 (메뉴 등) */
@@ -79,6 +82,7 @@ export function ListRow({
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityState={{ disabled }}
     >
+      {left ? <View style={styles.rowLeft}>{left}</View> : null}
       <View style={styles.rowMain}>
         <Text
           style={[styles.rowTitle, tint === 'primary' && styles.tintPrimary, tint === 'destructive' && styles.tintDestructive]}
@@ -176,6 +180,9 @@ const styles = StyleSheet.create({
   },
   rowPressed: {
     backgroundColor: colors.barEmpty,
+  },
+  rowLeft: {
+    marginRight: spacing.xs,
   },
   rowMain: {
     flex: 1,

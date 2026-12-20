@@ -88,7 +88,7 @@ describe('selectTimeline', () => {
 });
 
 describe('selectWindmill', () => {
-  it('builds one bar per active account of the tab, sorted by start date', () => {
+  it('builds one bar per active account of the tab, sorted by maturity date', () => {
     const accounts = [
       makeAccount({ id: 's2', type: 'savings', amount: 100_000, startDate: '2026-02-01', maturityDate: '2027-02-01' }),
       makeAccount({ id: 's1', type: 'savings', amount: 200_000, startDate: '2026-01-01', maturityDate: '2027-01-01' }),
@@ -109,6 +109,18 @@ describe('selectWindmill', () => {
     expect(w.bars[1].start).toBe(1);
     expect(w.bars[0].ticks).toHaveLength(11);
     expect(w.today).toBe(2);
+  });
+
+  it('orders bars by maturity date, not by start date', () => {
+    const accounts = [
+      // 먼저 가입했지만 1년짜리라 만기가 늦다
+      makeAccount({ id: 'long', type: 'savings', startDate: '2026-01-01', termMonths: 12, maturityDate: '2027-01-01' }),
+      // 나중에 가입했지만 6개월짜리라 만기가 먼저 돌아온다
+      makeAccount({ id: 'short', type: 'savings', startDate: '2026-03-01', termMonths: 6, maturityDate: '2026-09-01' }),
+    ];
+    const w = selectWindmill(withFinancials(accounts, '2026-04-01'), 'savings', '2026-04-01');
+
+    expect(w.bars.map((b) => b.item.account.id)).toEqual(['short', 'long']);
   });
 
   it('puts each account on the blade of its maturity month', () => {
