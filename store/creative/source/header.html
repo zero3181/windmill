@@ -1,27 +1,77 @@
 <html><head><meta charset="utf-8"><script src="windmill.js"></script>
 <style>
-html,body{margin:0;width:3840px;height:1646px;overflow:hidden;font-family:"Apple SD Gothic Neo",-apple-system,sans-serif}
+html,body{margin:0;width:3840px;height:1646px;overflow:hidden;font-family:"Apple SD Gothic Neo",-apple-system,sans-serif;color:#0B1B2B}
 .sky,.sunset{position:absolute;inset:0}
 .sky{background:linear-gradient(180deg,#86C6FF 0%,#B9DFFF 55%,#E6F2FF 100%)}
 .sunset{background:linear-gradient(180deg,#FF9F70 0%,#FFC2A6 55%,#FDE6DC 100%);
-  -webkit-mask-image:linear-gradient(90deg,transparent 42%,#000 58%);mask-image:linear-gradient(90deg,transparent 42%,#000 58%)}
-.glow{position:absolute;inset:0;background:radial-gradient(ellipse 1100px 900px at 50% 62%,rgba(255,250,244,.95) 0%,rgba(255,250,244,.55) 45%,rgba(255,250,244,0) 75%)}
-.hills{position:absolute;left:0;right:0;bottom:0;height:520px}
-.title{position:absolute;top:150px;left:0;right:0;text-align:center;color:#0B1B2B;font-weight:800;font-size:160px;letter-spacing:-4px}
-.title span{display:block;font-size:68px;font-weight:600;letter-spacing:-1px;color:#2F4256;margin-top:26px}
-.mill{position:absolute;bottom:110px}
+  -webkit-mask-image:linear-gradient(90deg,transparent 55%,#000 80%);mask-image:linear-gradient(90deg,transparent 55%,#000 80%)}
+.glow{position:absolute;inset:0;background:radial-gradient(ellipse 1300px 900px at 50% 70%,rgba(255,250,244,.9) 0%,rgba(255,250,244,.45) 50%,rgba(255,250,244,0) 78%)}
+.hills{position:absolute;left:0;right:0;bottom:0;height:420px}
+
+.head{position:absolute;top:120px;left:0;right:0;text-align:center}
+.eyebrow{display:inline-block;font-size:60px;font-weight:700;color:#0060C7;letter-spacing:-1px;
+  background:rgba(255,255,255,.7);padding:14px 44px;border-radius:999px}
+.title{font-size:132px;font-weight:800;letter-spacing:-4px;margin-top:40px;line-height:1.1}
+
+.mill{position:absolute;left:1500px;top:640px;width:840px;height:658px}
 .mill svg{width:100%;height:100%;display:block;filter:drop-shadow(0 30px 60px rgba(11,27,43,.12))}
+
+.card{position:absolute;background:rgba(255,255,255,.94);border-radius:56px;box-shadow:0 30px 90px rgba(11,27,43,.14);padding:44px 52px}
+.cap{font-size:40px;font-weight:700;color:#6E7781;letter-spacing:-.5px;display:flex;justify-content:space-between}
+.row{display:flex;align-items:center;gap:30px}
+.num{width:84px;height:84px;border-radius:50%;background:#0071E3;color:#fff;font-size:46px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.big{font-size:54px;font-weight:800;letter-spacing:-1.5px}
+.sub{font-size:38px;font-weight:600;color:#6E7781;letter-spacing:-.5px;margin-top:8px}
+.pill{font-size:36px;font-weight:700;color:#0060C7;background:#E5F1FF;border-radius:999px;padding:10px 26px;white-space:nowrap}
+.dot{width:30px;height:30px;border-radius:50%;flex:none}
+.amt{font-variant-numeric:tabular-nums}
+
+.todo{left:520px;top:720px;width:900px}
+.todo .row{margin-top:30px;background:#EEF6FF;border-radius:36px;padding:30px 32px}
+
+.list{left:2420px;top:640px;width:900px;padding-top:40px;padding-bottom:20px}
+.list .row{padding:26px 0;border-bottom:2px solid #EEF0F3}
+.list .row:last-child{border-bottom:0}
+.list .grow{flex:1}
+.list .dday{font-size:44px;font-weight:800;letter-spacing:-1px}
+
+.payout{left:700px;top:1170px;width:720px;padding:36px 48px}
+.payout .big{font-size:64px;margin-top:6px}
 </style></head><body>
 <div class="sky"></div><div class="sunset"></div><div class="glow"></div>
-<svg class="hills" viewBox="0 0 3840 520" preserveAspectRatio="none">
-  <path d="M0 300 C 700 170 1300 260 1920 230 C 2550 200 3100 140 3840 260 L3840 520 L0 520 Z" fill="#FFFFFF" fill-opacity="0.45"/>
-  <path d="M0 400 C 800 300 1500 380 2100 350 C 2800 320 3300 300 3840 380 L3840 520 L0 520 Z" fill="#FFFFFF" fill-opacity="0.6"/>
+<svg class="hills" viewBox="0 0 3840 420" preserveAspectRatio="none">
+  <path d="M0 220 C 700 110 1300 190 1920 170 C 2550 150 3100 90 3840 190 L3840 420 L0 420 Z" fill="#FFFFFF" fill-opacity="0.45"/>
+  <path d="M0 310 C 800 230 1500 290 2100 270 C 2800 250 3300 230 3840 300 L3840 420 L0 420 Z" fill="#FFFFFF" fill-opacity="0.6"/>
 </svg>
-<div class="title">매달 만기가 돌아오는 풍차</div>
-<div class="mill" id="m1" style="left:930px;width:1240px;height:971px"></div>
-<div class="mill" id="m2" style="left:1830px;width:1100px;height:862px"></div>
+
+<div class="head">
+  <div class="eyebrow">예·적금 풍차돌리기</div>
+  <div class="title">매달 하나씩 가입하고, 매달 만기를 받아요</div>
+</div>
+
+<div class="mill" id="m"></div>
+
+<div class="card todo">
+  <div class="cap"><span>이번 달 할 일</span><span>6 / 12</span></div>
+  <div class="row">
+    <div class="num">7</div>
+    <div style="flex:1"><div class="big">7번째 적금을 가입하세요</div><div class="sub">한 계좌에 매달 10만원</div></div>
+  </div>
+</div>
+
+<div class="card payout">
+  <div class="cap"><span>3월 적금 · 만기에 세후</span></div>
+  <div class="big amt">1,221,996원 받아요</div>
+</div>
+
+<div class="card list">
+  <div class="cap" style="margin-bottom:6px"><span>내 적금 · 만기일 순</span></div>
+  <div class="row"><div class="dot" style="background:#00C8B3"></div><div class="grow"><div class="big" style="font-size:48px">3월 적금</div><div class="sub">연 4.2% · 매달 10만원</div></div><div class="dday">D-80</div></div>
+  <div class="row"><div class="dot" style="background:#00BFD9"></div><div class="grow"><div class="big" style="font-size:48px">4월 적금</div><div class="sub">연 4.1% · 매달 10만원</div></div><div class="dday">D-111</div></div>
+  <div class="row"><div class="dot" style="background:#0099F5"></div><div class="grow"><div class="big" style="font-size:48px">6월 적금</div><div class="sub">연 4.0% · 매달 10만원</div></div><div class="dday">D-172</div></div>
+</div>
+
 <script>
-document.getElementById('m1').innerHTML = windmillSVG({ type: 'savings', filled: 12, rotate: 8, id: 'a' });
-document.getElementById('m2').innerHTML = windmillSVG({ type: 'deposit', filled: 12, rotate: -10, id: 'b' });
+document.getElementById('m').innerHTML = windmillSVG({ type: 'savings', filled: 6, rotate: 8, id: 'a' });
 </script>
 </body></html>
