@@ -150,15 +150,20 @@ Play Console › **모든 앱** › **앱 만들기**
 
 ## 빌드
 
-- EAS에서 만든 `.aab`(업로드 키는 Expo가 보관)를 올립니다. 이번 파일: `pungcha-1.0.0-vc7.aab` (버전 1.0.0, versionCode 7, [EAS 빌드](https://expo.dev/accounts/zero3181/projects/pungcha-app/builds/72eac8de-cf96-4d1e-9997-8cb58a07c617)).
-- 가독화(ReTrace) 파일: `pungcha-1.0.0-vc7-mapping.txt` → App Bundle 탐색기 › 해당 버전 › 다운로드 탭 › ReTrace 매핑 파일 업로드.
-- vc7 출시 노트:
+- EAS에서 만든 `.aab`(업로드 키는 Expo가 보관)를 올립니다. 이번 파일: `pungcha-1.0.1-vc8.aab` (버전 1.0.1, versionCode 8, [EAS 빌드](https://expo.dev/accounts/zero3181/projects/pungcha-app/builds/c00064b4-811c-484c-b448-29cdd2945d62)).
+- 가독화(ReTrace) 파일: `pungcha-1.0.1-vc8-mapping.txt` → App Bundle 탐색기 › 해당 버전 › 다운로드 탭 › ReTrace 매핑 파일 업로드.
+- vc8 출시 노트:
 
 ```
 <ko-KR>
-- '굵은 글꼴' 설정에서 글자 끝이 잘리던 문제를 고쳤어요.
-- 알림 날짜를 달력에서 바로 고를 수 있어요.
-- 메뉴 버튼과 설정 스위치 모양을 다듬었어요.
+- 홈의 할 일을 한 줄로 줄이고, 바로 아래에 풍차 그래프를 보여 드려요.
+- 그래프를 만기일 순서로 정렬해, 먼저 받을 계좌가 위에 보여요.
+- 내 예·적금 목록에 은행 로고를 넣었어요.
+- 계좌 화면을 새로 꾸몄어요. 받을 금액과 만기까지 남은 달을 한눈에 볼 수 있어요.
+- 풍차 만들기 화면을 더 보기 쉽게 다듬었어요.
+- 누르고 넘길 때 화면이 더 부드럽게 움직여요.
 </ko-KR>
 ```
-- 첫 업로드는 Play Console에서 직접 해야 합니다. 그 뒤에는 서비스 계정 키로 `eas submit` 자동 제출을 연결할 수 있습니다.
+
+- 지난 파일: `pungcha-1.0.0-vc7.aab` (버전 1.0.0, versionCode 7, [EAS 빌드](https://expo.dev/accounts/zero3181/projects/pungcha-app/builds/72eac8de-cf96-4d1e-9997-8cb58a07c617)).
+- EAS 자동 제출(`eas submit -p android`)은 Google 서비스 계정 키가 아직 없어 쓰지 않습니다. 키를 만들어 EAS에 등록하면 Play Console에서 직접 올리지 않아도 됩니다.
